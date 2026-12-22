@@ -168,17 +168,8 @@ const Store = (() => {
     return undefined;
   }
 
-  const weight = { high: 0, medium: 1, low: 2 };
-  const byDue = (a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999");
-
-  const sorters = {
-    newest: (a, b) => b.createdAt - a.createdAt,
-    due: (a, b) => byDue(a, b) || weight[a.priority] - weight[b.priority] || b.createdAt - a.createdAt,
-    priority: (a, b) => weight[a.priority] - weight[b.priority] || byDue(a, b) || b.createdAt - a.createdAt,
-  };
-
   // view is "all", "today", or a project id. status is "all", "active" or "done".
-  function getTodos(view, status = "all", sort = "newest") {
+  function getTodos(view, status = "all") {
     const everything = projects.flatMap((project) => project.todos);
     let todos;
     if (view === "all") todos = everything;
@@ -188,8 +179,8 @@ const Store = (() => {
     if (status === "active") todos = todos.filter((todo) => !todo.completed);
     if (status === "done") todos = todos.filter((todo) => todo.completed);
 
-    // finished notes always sink to the bottom
-    return [...todos].sort((a, b) => a.completed - b.completed || sorters[sort](a, b));
+    // unfinished notes first, newest on top; finished notes sink to the bottom
+    return [...todos].sort((a, b) => a.completed - b.completed || b.createdAt - a.createdAt);
   }
 
   const countActive = (view) => getTodos(view, "active").length;
@@ -274,7 +265,6 @@ const DOM = (() => {
   // ---------- What the screen is showing right now ----------
   let view = "all"; // "all", "today" or a project id
   let status = "all"; // "all", "active" or "done"
-  let sort = "newest"; // "newest", "due" or "priority"
   const expanded = new Set(); // ids of notes that are open for writing
 
   const PRIORITY_LABEL = { low: "Low", medium: "Medium", high: "High" };
@@ -286,49 +276,46 @@ const DOM = (() => {
     return Store.getProject(view)?.name ?? "All notes";
   }
 
-  // ---------- Sidebar ----------
-  function navButton(id, label, count) {
-    const button = el("button", "nav-btn");
+  // ---------- Project tabs ----------
+  function tabButton(id, label) {
+    const count = Store.countActive(id);
+    const button = el("button", "tab");
     button.type = "button";
     button.dataset.view = id;
     button.setAttribute("aria-current", String(view === id));
-    button.append(el("span", null, label), el("span", "count", String(count)));
+    button.append(el("span", null, label));
+    if (count > 0) button.append(el("span", "tab-count", String(count)));
     return button;
   }
 
-  function renderSidebar() {
-    $("#views").replaceChildren(
-      navButton("all", "All notes", Store.countActive("all")),
-      navButton("today", "Today", Store.countActive("today"))
+  function renderTabs() {
+    const tabs = $("#tabs");
+    const add = el("button", "tab tab-add", "＋ Project");
+    add.type = "button";
+    add.dataset.action = "new-project";
+
+    tabs.replaceChildren(
+      tabButton("all", "All"),
+      tabButton("today", "Today"),
+      ...Store.getProjects().map((project) => tabButton(project.id, project.name)),
+      add
     );
 
-    const list = $("#project-list");
-    list.replaceChildren();
-    Store.getProjects().forEach((project) => {
-      const item = el("li", "project-item");
-      item.append(navButton(project.id, project.name, Store.countActive(project.id)));
-
-      if (!Store.isDefault(project.id)) {
-        const remove = el("button", "project-del", "✕");
-        remove.type = "button";
-        remove.dataset.deleteProject = project.id;
-        remove.setAttribute("aria-label", `Delete project ${project.name}`);
-        item.append(remove);
-      }
-      list.append(item);
-    });
+    // keep the chosen tab in the middle of the screen on small phones
+    const active = tabs.querySelector('[aria-current="true"]');
+    if (active) tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
   }
 
   // ---------- Notes ----------
+  // small grey line under the title: due date and project
   function buildMeta(todo) {
-    const meta = el("div", "todo-meta");
+    const meta = el("p", "todo-meta");
     if (todo.dueDate) {
       const overdue = Dates.isOverdue(todo.dueDate) && !todo.completed;
-      meta.append(el("span", `tag${overdue ? " overdue" : ""}`, Dates.describeDue(todo.dueDate)));
+      meta.append(el("span", overdue ? "overdue" : "", Dates.describeDue(todo.dueDate)));
     }
-    if (!isProjectView()) meta.append(el("span", "tag", Store.getProject(todo.projectId)?.name ?? ""));
-    meta.append(el("span", `tag priority-tag ${todo.priority}`, PRIORITY_LABEL[todo.priority]));
-    return meta;
+    if (!isProjectView()) meta.append(el("span", "", Store.getProject(todo.projectId)?.name ?? ""));
+    return meta.children.length > 0 ? meta : null;
   }
 
   // the part you write in: note text, due date, project, priority
@@ -390,8 +377,8 @@ const DOM = (() => {
     check.setAttribute("aria-label", "Mark note as done");
 
     // the title is a real text box, so you can type straight into the note
-    const title = el("input", "note-title");
-    title.type = "text";
+    const title = el("textarea", "note-title"); // a textarea, so a long title wraps instead of being cut off
+    title.rows = 1;
     title.value = todo.title;
     title.placeholder = "Untitled note";
     title.maxLength = 80;
@@ -400,7 +387,8 @@ const DOM = (() => {
 
     const main = el("div", "todo-main");
     main.append(title);
-    if (!isOpen) main.append(buildMeta(todo));
+    const meta = isOpen ? null : buildMeta(todo);
+    if (meta) main.append(meta);
 
     const expand = el("button", "icon-btn");
     expand.type = "button";
@@ -424,6 +412,12 @@ const DOM = (() => {
     return item;
   }
 
+  // make the title box exactly as tall as its text
+  function autosize(box) {
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight}px`;
+  }
+
   function emptyMessage() {
     if (status === "done") return "No finished notes yet.";
     if (status === "active") return "Everything here is done. Nice work!";
@@ -432,38 +426,32 @@ const DOM = (() => {
   }
 
   function renderMain() {
-    const todos = Store.getTodos(view, status, sort);
+    const todos = Store.getTodos(view, status);
     const left = Store.countActive(view);
 
     $("#view-title").textContent = viewTitle();
     $("#view-sub").textContent = left === 1 ? "1 note to do" : `${left} notes to do`;
+    $("#delete-project").hidden = !(isProjectView() && !Store.isDefault(view));
 
-    document.querySelectorAll(".chip").forEach((chip) => {
-      chip.setAttribute("aria-pressed", String(chip.dataset.status === status));
+    document.querySelectorAll(".seg").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.status === status));
     });
-    $("#sort").value = sort;
 
     $("#todo-list").replaceChildren(...todos.map(renderTodo));
+    document.querySelectorAll(".note-title").forEach(autosize);
     $("#empty").hidden = todos.length > 0;
     $("#empty-text").textContent = emptyMessage();
   }
 
   function renderAll() {
-    renderSidebar();
+    renderTabs();
     renderMain();
-  }
-
-  // ---------- Mobile menu ----------
-  function setNav(open) {
-    document.body.classList.toggle("nav-open", open);
-    $("#menu-btn").setAttribute("aria-expanded", String(open));
   }
 
   // ---------- The + button: create a blank note and let you type in it ----------
   function addNote() {
-    // make sure the new note will be visible
-    status = "all";
-    sort = "newest";
+    status = "all"; // make sure the new note will be visible
+    $("#project-form").hidden = true;
 
     const todo = Store.addTodo(isProjectView() ? view : Store.DEFAULT_ID, {
       dueDate: view === "today" ? Dates.todayString() : "",
@@ -480,28 +468,21 @@ const DOM = (() => {
   function setup() {
     $("#add-task").addEventListener("click", addNote);
 
-    // sidebar: switch view, delete a project
-    $("#sidebar").addEventListener("click", (event) => {
-      const viewButton = event.target.closest("[data-view]");
-      const deleteButton = event.target.closest("[data-delete-project]");
+    // project tabs: switch view, or open the "new project" form
+    $("#tabs").addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-view]");
+      const newProject = event.target.closest('[data-action="new-project"]');
 
-      if (viewButton) {
-        view = viewButton.dataset.view;
-        setNav(false);
+      if (tab) {
+        view = tab.dataset.view;
         renderAll();
       }
-
-      if (deleteButton) {
-        const project = Store.getProject(deleteButton.dataset.deleteProject);
-        if (confirm(`Delete "${project.name}" and its ${project.todos.length} note(s)?`)) {
-          Store.deleteProject(project.id);
-          if (view === project.id) view = "all";
-          renderAll();
-        }
+      if (newProject) {
+        $("#project-form").hidden = false;
+        $("#project-name").focus();
       }
     });
 
-    // new project
     $("#project-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const input = $("#project-name");
@@ -509,20 +490,30 @@ const DOM = (() => {
       input.value = "";
       if (project) {
         view = project.id;
-        setNav(false);
+        $("#project-form").hidden = true;
         renderAll();
       }
     });
 
-    // filter chips and sort
-    $("#filters").addEventListener("click", (event) => {
-      const chip = event.target.closest("[data-status]");
-      if (!chip) return;
-      status = chip.dataset.status;
-      renderMain();
+    $("#cancel-project").addEventListener("click", () => {
+      $("#project-name").value = "";
+      $("#project-form").hidden = true;
     });
-    $("#sort").addEventListener("change", (event) => {
-      sort = event.target.value;
+
+    $("#delete-project").addEventListener("click", () => {
+      const project = Store.getProject(view);
+      if (project && confirm(`Delete "${project.name}" and its ${project.todos.length} note(s)?`)) {
+        Store.deleteProject(project.id);
+        view = "all";
+        renderAll();
+      }
+    });
+
+    // All / To do / Done
+    $("#filters").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-status]");
+      if (!button) return;
+      status = button.dataset.status;
       renderMain();
     });
 
@@ -532,6 +523,7 @@ const DOM = (() => {
     list.addEventListener("input", (event) => {
       const field = event.target.dataset.field;
       if (field !== "title" && field !== "description") return;
+      if (field === "title") autosize(event.target);
       Store.updateTodo(event.target.closest(".todo").dataset.id, { [field]: event.target.value });
     });
 
@@ -579,12 +571,8 @@ const DOM = (() => {
       if (action === "expand") $(`[data-id="${id}"] [data-action="expand"]`)?.focus();
     });
 
-    // mobile menu
-    $("#menu-btn").addEventListener("click", () => setNav(!document.body.classList.contains("nav-open")));
-    $("#scrim").addEventListener("click", () => setNav(false));
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") setNav(false);
-    });
+    // phone turned sideways? re-fit the title boxes
+    window.addEventListener("resize", () => document.querySelectorAll(".note-title").forEach(autosize));
 
     renderAll();
   }

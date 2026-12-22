@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Todo Notes</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,41 +12,35 @@
 </head>
 <body>
   <div class="app">
-    <aside class="sidebar" id="sidebar" aria-label="Projects">
-      <div class="brand"><span class="logo-mark" aria-hidden="true">✓</span> Todo Notes</div>
-      <nav id="views" class="views" aria-label="Views"></nav>
-      <h2 class="side-head">Projects</h2>
-      <ul id="project-list" class="project-list"></ul>
-      <form id="project-form" class="project-form">
-        <input id="project-name" type="text" placeholder="New project" maxlength="30" aria-label="New project name" autocomplete="off" />
-        <button type="submit" aria-label="Add project">＋</button>
-      </form>
-    </aside>
-    <div class="scrim" id="scrim"></div>
-
-    <main class="main">
-      <header class="topbar">
-        <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
-        <div class="titles">
-          <h1 id="view-title">All notes</h1>
-          <p id="view-sub"></p>
-        </div>
+    <div class="top">
+      <header class="top-row">
+        <div class="brand"><span class="logo-mark" aria-hidden="true">✓</span><span>Todo Notes</span></div>
         <button class="add-task" id="add-task" type="button" aria-label="New note">
           <span class="plus" aria-hidden="true">＋</span><span class="label">New note</span>
         </button>
       </header>
+      <nav class="tabs" id="tabs" aria-label="Projects"></nav>
+    </div>
 
-      <div class="filters">
-        <div class="chips" id="filters" role="group" aria-label="Filter notes">
-          <button class="chip" type="button" data-status="all">All</button>
-          <button class="chip" type="button" data-status="active">To do</button>
-          <button class="chip" type="button" data-status="done">Done</button>
+    <main class="main">
+      <form class="project-form" id="project-form" hidden>
+        <input id="project-name" type="text" placeholder="Project name" maxlength="30" aria-label="New project name" autocomplete="off" />
+        <button class="btn" type="submit">Add</button>
+        <button class="btn ghost" id="cancel-project" type="button">Cancel</button>
+      </form>
+
+      <div class="list-head">
+        <div>
+          <h1 id="view-title">All notes</h1>
+          <p id="view-sub"></p>
         </div>
-        <select class="sort" id="sort" aria-label="Sort notes">
-          <option value="newest">Newest first</option>
-          <option value="due">Due date</option>
-          <option value="priority">Priority</option>
-        </select>
+        <button class="link-danger" id="delete-project" type="button" hidden>Delete project</button>
+      </div>
+
+      <div class="segmented" id="filters" role="group" aria-label="Filter notes">
+        <button class="seg" type="button" data-status="all">All</button>
+        <button class="seg" type="button" data-status="active">To do</button>
+        <button class="seg" type="button" data-status="done">Done</button>
       </div>
 
       <ul id="todo-list" class="todo-list"></ul>
