@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Projects">
+      <div class="brand"><span class="logo-mark" aria-hidden="true">✓</span> Todo Notes</div>
+      <nav id="views" class="views" aria-label="Views"></nav>
+      <h2 class="side-head">Projects</h2>
+      <ul id="project-list" class="project-list"></ul>
+      <form id="project-form" class="project-form">
+        <input id="project-name" type="text" placeholder="New project" maxlength="30" aria-label="New project name" autocomplete="off" />
+        <button type="submit" aria-label="Add project">＋</button>
+      </form>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
+        <div class="titles">
+          <h1 id="view-title">All notes</h1>
+          <p id="view-sub"></p>
+        </div>
+        <button class="add-task" id="add-task" type="button" aria-label="New note">
+          <span class="plus" aria-hidden="true">＋</span><span class="label">New note</span>
+        </button>
+      </header>
+
+      <div class="filters">
+        <div class="chips" id="filters" role="group" aria-label="Filter notes">
+          <button class="chip" type="button" data-status="all">All</button>
+          <button class="chip" type="button" data-status="active">To do</button>
+          <button class="chip" type="button" data-status="done">Done</button>
+        </div>
+        <select class="sort" id="sort" aria-label="Sort notes">
+          <option value="newest">Newest first</option>
+          <option value="due">Due date</option>
+          <option value="priority">Priority</option>
+        </select>
+      </div>
+
+      <ul id="todo-list" class="todo-list"></ul>
+      <div class="empty" id="empty" hidden>
+        <p class="empty-icon" aria-hidden="true">📝</p>
+        <p id="empty-text"></p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
